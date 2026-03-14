@@ -4,7 +4,15 @@
 		"statusBarItem.remoteBackground": "#292929",
 		"activityBar.background": "#421832",
 		"titleBar.activeBackground": "#5C2246",
-		"titleBar.activeForeground": "#FDFAFC"
+		"titleBar.activeForeground": "#FDFAFC",
+		"titleBar.inactiveBackground": "#421832",
+		"titleBar.inactiveForeground": "#FDFAFC",
+		"statusBar.background": "#421832",
+		"statusBar.foreground": "#FDFAFC",
+		"statusBar.debuggingBackground": "#421832",
+		"statusBar.debuggingForeground": "#FDFAFC",
+		"statusBar.noFolderBackground": "#421832",
+		"statusBar.noFolderForeground": "#FDFAFC"
 	},
 	"editor.formatOnSave": true,
 	"editor.defaultFormatter": "esbenp.prettier-vscode",

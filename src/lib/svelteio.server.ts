@@ -22,7 +22,7 @@ export type ServerListener<Data, K extends keyof IOEvents.C2S = keyof IOEvents.C
 
 export type SocketFilter<Data> = (s: ServerSocket<Data>) => Promise<boolean> | boolean;
 
-export type TransportAdapter<Data> = (io: SvelteIOServer<Data>) => MaybePromise<TransportStrategy>;
+export type TransportAdapter<Data> = (io: SvelteIOServer<Data>) => MaybePromise<Teardown>;
 
 export class SvelteIOServer<Data> extends Resource {
 	router?: Router<Data, any>;
@@ -42,13 +42,10 @@ export class SvelteIOServer<Data> extends Resource {
 	static async create<Data = any>(
 		adapter: TransportAdapter<Data>,
 	): Promise<SvelteIOServer<Data>> {
-		const io = new SvelteIOServer<Data>();
-		await io.init();
-		io.strategy = await adapter(io);
-		return io;
+		return new SvelteIOServer<Data>(adapter);
 	}
 
-	private constructor() {
+	private constructor(adapter: TransportAdapter<Data>) {
 		super({
 			name: "io",
 			color: chalk.yellow.bold,
@@ -104,6 +101,7 @@ export class SvelteIOServer<Data> extends Resource {
 					this.listeners.clear();
 					this.sockets = [];
 				},
+				await adapter(this),
 			];
 		});
 	}

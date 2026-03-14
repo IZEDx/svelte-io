@@ -55,17 +55,17 @@ export function standalone<Data>(options: StandaloneOptions = {}): TransportAdap
 			},
 		});
 
-		io.logger.info("websocket listening on", options.port);
-
-		io.onDispose(async () => {
-			await bunServer.stop(true);
-			io.logger.info("websocket stopped");
-		});
-
-		return {
+		io.strategy = {
 			type: "websocket",
 			// TODO port check etc
 			url: `ws://localhost:${options.port}`,
+		};
+
+		io.logger.info("websocket listening on", options.port);
+
+		return () => {
+			bunServer.stop(true);
+			io.logger.info("websocket stopped");
 		};
 	};
 }

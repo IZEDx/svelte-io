@@ -1,6 +1,6 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 
-import type { router } from "./routes/test.server.ts";
+import type { router } from "./hooks.server.ts";
 
 // for information about these interfaces
 declare global {
