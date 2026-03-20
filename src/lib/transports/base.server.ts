@@ -193,7 +193,7 @@ export class BaseServer<Options extends BaseServerOptions, Data = any> extends R
 		return Response.json({
 			transport: this.strategy,
 			handlers: Object.fromEntries(
-				this.router?.handlers.map((h) => [h.path, h.options.default]) ?? [],
+				this.router?.routeHandlers.map((h) => [h.path, h.options.default]) ?? [],
 			),
 		});
 	};

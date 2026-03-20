@@ -3,6 +3,7 @@ import { path, Resource } from "./utils/index.ts";
 import type { UnionToIntersection } from "./utils/types.ts";
 import { SvelteIOServer } from "./svelteio.server.ts";
 import type { ServerSocket } from "./transports/base.server.ts";
+import type { WebSocketHandler } from "svelte-adapter-uws";
 
 export type RouteDef<Data, R extends Router<Data, any>, D, P extends string = ""> = {
 	[K in keyof D]: D[K] extends HandlerOptions<any, any, any, infer T>
@@ -20,8 +21,8 @@ type FlattenedHandlerMap<Data, R extends Router<any, any>, Def> =
 			>;
 
 export class Router<Data, Def extends RouteDef<Data, Router<Data, Def>, Def>> extends Resource {
-	handlerMap = {} as FlattenedHandlerMap<Data, Router<Data, Def>, Def>;
-	handlers = [] as RouteHandler<
+	routeHandlerMap = {} as FlattenedHandlerMap<Data, Router<Data, Def>, Def>;
+	routeHandlers = [] as RouteHandler<
 		Data,
 		Router<Data, Def>,
 		ValidPaths<this>,
@@ -37,10 +38,10 @@ export class Router<Data, Def extends RouteDef<Data, Router<Data, Def>, Def>> ex
 			autoInit: false,
 		});
 
-		this.#setupHandlers(routes);
+		this.#setupRouteHandlers(routes);
 
 		this.onInit(async () => {
-			for (const handler of this.handlers) {
+			for (const handler of this.routeHandlers) {
 				await handler.init();
 			}
 			return [
@@ -57,7 +58,7 @@ export class Router<Data, Def extends RouteDef<Data, Router<Data, Def>, Def>> ex
 					await store.mutate(batch, socket);
 				}),
 				this.io.onDisconnect(async (socket) => {
-					for (const store of this.handlers.flatMap((h) => [...h.stores.values()])) {
+					for (const store of this.routeHandlers.flatMap((h) => [...h.stores.values()])) {
 						await store.unsubscribeActor(socket);
 					}
 				}),
@@ -65,7 +66,7 @@ export class Router<Data, Def extends RouteDef<Data, Router<Data, Def>, Def>> ex
 		});
 	}
 
-	#setupHandlers(def: RouteDef<Data, Router<Data, Def>, any>, p = "/") {
+	#setupRouteHandlers(def: RouteDef<Data, Router<Data, Def>, any>, p = "/") {
 		for (const key in def) {
 			const v = def[key];
 			if ("query" in v && v.query instanceof Function) {
@@ -75,26 +76,39 @@ export class Router<Data, Def extends RouteDef<Data, Router<Data, Def>, Def>> ex
 					v as any,
 				);
 				this.useResource(handler);
-				this.handlers.push(handler as any);
-				(this.handlerMap as any)[key] = handler;
+				this.routeHandlers.push(handler as any);
+				(this.routeHandlerMap as any)[key] = handler;
 			} else {
-				this.#setupHandlers(v as any, path.join(p, key));
+				this.#setupRouteHandlers(v as any, path.join(p, key));
 			}
 		}
 	}
 
-	getHandler<P extends ValidPaths<this>>(p: P): HandlerAtPath<this, P> {
-		return this.handlers.find((h) => path.match(h.path, p)) as any;
+	handlers: WebSocketHandler<Data> = {
+		subscribe: (ws, topic, ctx) => {
+			(async () => {
+				await using store = await this.getStore(topic as ValidPaths<this>);
+			})();
+			await store.subscribeActor(socket);
+		},
+		message(ws, ctx) {},
+	};
+
+	getRouteHandler<P extends ValidPaths<this>>(p: P): HandlerAtPath<this, P> {
+		return this.routeHandlers.find((h) => path.match(h.path, p)) as any;
 	}
 
 	getStore<P extends ValidPaths<this>>(p: P): Promise<StoreAtPath<this, P>> {
-		const handler = this.getHandler(p) as any;
+		const handler = this.getRouteHandler(p) as any;
 		return handler.getStore(p);
 	}
 }
 
-export type ValidPaths<R extends Router<any, any>> = keyof R["handlerMap"] & string;
-export type HandlerAtPath<R extends Router<any, any>, P extends ValidPaths<R>> = R["handlerMap"][P];
+export type ValidPaths<R extends Router<any, any>> = keyof R["routeHandlerMap"] & string;
+export type HandlerAtPath<
+	R extends Router<any, any>,
+	P extends ValidPaths<R>,
+> = R["routeHandlerMap"][P];
 export type StoreAtPath<R extends Router<any, any>, P extends ValidPaths<R>> =
 	HandlerAtPath<R, P> extends RouteHandler<infer Data, R, infer PP, infer T>
 		? HandlerStore<Data, R, PP, T>

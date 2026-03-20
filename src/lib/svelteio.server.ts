@@ -7,6 +7,7 @@ import type { MaybeGetter, MaybePromise } from "./utils/types.ts";
 import { resolveGetter } from "./utils/misc.ts";
 import { SVELTEIO_PATH, type TransportStrategy } from "./transports/common.ts";
 import { createId as cuid2 } from "@paralleldrive/cuid2";
+import type { WebSocketHandler } from "svelte-adapter-uws";
 
 export type ServerSocket<Data> = {
 	id?: string;
@@ -39,13 +40,7 @@ export class SvelteIOServer<Data> extends Resource {
 	onMessage =
 		events.createEmitter<(socket: ServerSocket<Data>, message: string) => Promise<void>>();
 
-	static async create<Data = any>(
-		adapter: TransportAdapter<Data>,
-	): Promise<SvelteIOServer<Data>> {
-		return new SvelteIOServer<Data>(adapter);
-	}
-
-	private constructor(adapter: TransportAdapter<Data>) {
+	constructor() {
 		super({
 			name: "io",
 			color: chalk.yellow.bold,
@@ -101,7 +96,6 @@ export class SvelteIOServer<Data> extends Resource {
 					this.listeners.clear();
 					this.sockets = [];
 				},
-				await adapter(this),
 			];
 		});
 	}
@@ -193,17 +187,12 @@ export class SvelteIOServer<Data> extends Resource {
 		});
 	}
 
-	handle = async (request: Request): Promise<Response | null> => {
-		const url = new URL(request.url);
-
-		if (!url.pathname.startsWith(SVELTEIO_PATH)) return null;
-		return Response.json({
-			transport: this.strategy,
-			handlers: Object.fromEntries(
-				this.router?.handlers.map((h) => [h.path, h.options.default]) ?? [],
-			),
-		});
+	handlers: WebSocketHandler<Data> = {
+		message(ws, ctx) {},
+		subscribe(ws, topic, ctx) {},
 	};
 }
 
-export const createServer = SvelteIOServer.create;
+export async function createServer<Data = any>(): Promise<SvelteIOServer<Data>> {
+	return new SvelteIOServer<Data>();
+}
