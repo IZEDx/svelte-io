@@ -2,10 +2,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import type { Plugin } from "vite";
 import type { SourceMapInput } from "rollup";
+import type { MaybePromise } from "../utils/types.ts";
 
-type MaybePromise<T> = T | Promise<T>;
-type FileMatcher = RegExp | ((file: string) => boolean);
-type HookMatcher = RegExp | ((file: string) => boolean);
+type Matcher = RegExp | ((file: string) => boolean);
 
 export type TransformTarget = "server" | "ssr" | "browser";
 export type ClientTypesMode = "none" | "reference" | "inject";
@@ -32,7 +31,6 @@ export interface TripleTransformContext {
 	target: TransformTarget;
 	ssr: boolean;
 	serverImportId: string;
-	typeImportAlias: string;
 	warn(message: string): void;
 	error(message: string): never;
 	getNamedExports(): string[];
@@ -51,12 +49,12 @@ export interface ServerRegistryConfig {
 	enabled?: boolean;
 	publicId?: string;
 	scanDir?: string;
-	hooksMatcher?: HookMatcher;
+	hooksMatcher?: Matcher;
 }
 
 export interface CreateTripleTransformPluginOptions {
 	name: string;
-	match: FileMatcher;
+	match: Matcher;
 	transformServer: (
 		ctx: TripleTransformContext,
 	) => MaybePromise<string | TripleTransformOutput | null | undefined>;
@@ -87,12 +85,7 @@ function stripQueryAndHash(id: string): string {
 	return i === -1 ? id : id.slice(0, i);
 }
 
-function isMatch(file: string, matcher: FileMatcher): boolean {
-	if (matcher instanceof RegExp) return matcher.test(file);
-	return matcher(file);
-}
-
-function isHookMatch(file: string, matcher: HookMatcher): boolean {
+function isMatch(file: string, matcher: Matcher): boolean {
 	if (matcher instanceof RegExp) return matcher.test(file);
 	return matcher(file);
 }
@@ -231,7 +224,7 @@ function defaultClassifyTarget(input: { importer?: string; ssr: boolean }): Tran
 	return "ssr";
 }
 
-async function scanMatchedFiles(rootDir: string, matcher: FileMatcher): Promise<string[]> {
+async function scanMatchedFiles(rootDir: string, matcher: Matcher): Promise<string[]> {
 	const out: string[] = [];
 	const ignored = new Set(["node_modules", ".git", ".svelte-kit", "dist", "build"]);
 
@@ -264,7 +257,6 @@ export function createSvelteKitTripleTransformPlugin(
 		enforce,
 		virtualPrefix = "\0triple-transform:",
 		includeIdWithQuery,
-		clientTypes = {},
 		classifyTarget = defaultClassifyTarget,
 		serverRegistry = {},
 	} = options;
@@ -276,15 +268,6 @@ export function createSvelteKitTripleTransformPlugin(
 
 	let root = process.cwd();
 	let scanRoot = "";
-	const typeAlias = clientTypes.alias ?? "__ServerTypes";
-	const typeMode = clientTypes.mode ?? "none";
-	const typeApplyTo = clientTypes.applyTo ?? "browser";
-
-	function shouldApplyTypes(target: TransformTarget): boolean {
-		if (typeMode === "none") return false;
-		if (typeApplyTo === "both") return target === "browser" || target === "ssr";
-		return target === typeApplyTo;
-	}
 
 	function invalidateRegistryModule(server: import("vite").ViteDevServer) {
 		const mod = server.moduleGraph.getModuleById(registryInternalId);
@@ -351,7 +334,6 @@ export function createSvelteKitTripleTransformPlugin(
 				target,
 				ssr: target !== "browser",
 				serverImportId,
-				typeImportAlias: typeAlias,
 				warn: (message) => this.warn(`[${name}] ${message}`),
 				error: (message) => this.error(`[${name}] ${message}`),
 				getNamedExports: () => {
@@ -368,7 +350,7 @@ export function createSvelteKitTripleTransformPlugin(
 				},
 			};
 
-			const raw =
+			let raw =
 				target === "server"
 					? await transformServer(ctx)
 					: target === "ssr"
@@ -378,22 +360,13 @@ export function createSvelteKitTripleTransformPlugin(
 			const normalized = normalizeOutput(raw ?? source);
 			let code = (normalized.prepend ?? "") + normalized.code + (normalized.append ?? "");
 
-			if (shouldApplyTypes(target)) {
-				if (typeMode === "reference") {
-					code = `import type * as ${typeAlias} from '${serverImportId}';\n` + code;
-				} else if (typeMode === "inject" && clientTypes.inject) {
-					const injected = await clientTypes.inject(ctx);
-					if (injected) code = `${injected}\n${code}`;
-				}
-			}
-
 			return { code, map: normalized.map ?? null };
 		},
 
 		transform(code, id) {
 			if (!registryEnabled) return null;
 			const clean = normalizePath(stripQueryAndHash(id));
-			if (!isHookMatch(clean, hookMatcher)) return null;
+			if (!isMatch(clean, hookMatcher)) return null;
 			if (code.includes(registryPublicId)) return null;
 			return {
 				code: `import '${registryPublicId}';\n${code}`,

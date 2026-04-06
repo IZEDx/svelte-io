@@ -1,4 +1,4 @@
-import { Resource, events, interceptor, path } from "./utils/index.ts";
+import { Resource, events, interceptor, path } from "./index.ts";
 import type { MaybePromise } from "bun";
 
 /**
@@ -12,7 +12,7 @@ export class Store<T, Data = unknown> extends Resource {
 	};
 
 	onMutation =
-		events.createEmitter<(mutation: interceptor.Mutation, data?: Data) => MaybePromise<void>>();
+		events.createEmitter<(mutation: interceptor.Mutation, data: Data) => MaybePromise<void>>();
 
 	get name() {
 		return this.__resourceOptions.name;
@@ -23,15 +23,18 @@ export class Store<T, Data = unknown> extends Resource {
 	}
 
 	constructor() {
-		super({ autoInit: false, propagate: true });
+		super({ autoInit: true, propagate: true });
 	}
 
 	get _intercepted() {
 		return interceptor.intercept(this._internal, (mutation) => {
-			this.onMutation.emit({
-				...mutation,
-				path: path.join(...path.split(mutation.path).slice(1)),
-			});
+			this.onMutation.emit(
+				{
+					...mutation,
+					path: path.join(...path.split(mutation.path).slice(1)),
+				},
+				null as any,
+			);
 			return interceptor.pass(); // never block, never override by default
 		});
 	}
@@ -45,7 +48,7 @@ export class Store<T, Data = unknown> extends Resource {
 		this._intercepted.state = v;
 	}
 
-	mutate(batch: interceptor.Mutation[], data?: Data) {
+	mutate(batch: interceptor.Mutation[], data: Data) {
 		for (const mutation of batch) {
 			const p = path.join("state", mutation.path);
 			const prop = p[p.length - 1];
