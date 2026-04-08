@@ -2,6 +2,10 @@
 // Return an object to accept (becomes ws.getUserData()).
 // Return false to reject with 401.
 
-import { io } from "$lib/server/svelteio.js";
+import { io } from "$lib/server/index.js";
 
-export default io.hooks;
+export const { close, message, open, subscribe, unsubscribe, upgrade } = io.hooks((ctx) => {
+	return {
+		name: "Hello",
+	};
+});

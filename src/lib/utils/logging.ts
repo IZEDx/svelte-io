@@ -1,22 +1,22 @@
-import chalk from 'chalk';
-import { deepMerge } from './misc.ts';
+import chalk from "chalk";
+import { deepMerge } from "./misc.ts";
 
-enum LogLevel {
+export enum LogLevel {
 	NONE,
 	ERROR,
 	WARNING,
 	INFO,
-	DEBUG
+	DEBUG,
 }
 
 const defaultLogOptions = {
-	prefix: '',
+	prefix: "",
 	indent: 0,
-	indentWith: '  ',
+	indentWith: "  ",
 	write: false,
 	replace: (output: string) => output,
 	logLevel: LogLevel.DEBUG,
-	mode: LogLevel.NONE
+	mode: LogLevel.NONE,
 };
 
 const stripStyling = /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g;
@@ -36,7 +36,7 @@ export class Logger {
 	}
 
 	tag(tag: string) {
-		return new Logger({ ...this.options, prefix: this.options.prefix + tag + ' ' });
+		return new Logger({ ...this.options, prefix: this.options.prefix + tag + " " });
 	}
 
 	indent<T = void>(indented?: (logger: Logger) => T): T {
@@ -86,32 +86,32 @@ export class Logger {
 
 		const now = new Date();
 		const time =
-			('' + now.getHours()).padStart(2, '0') +
-			':' +
-			('' + now.getMinutes()).padStart(2, '0') +
-			':' +
-			('' + now.getSeconds()).padStart(2, '0');
+			("" + now.getHours()).padStart(2, "0") +
+			":" +
+			("" + now.getMinutes()).padStart(2, "0") +
+			":" +
+			("" + now.getSeconds()).padStart(2, "0");
 
-		let output = chalk.dim(time) + ' ';
+		let output = chalk.dim(time) + " ";
 		output += chalk.gray.dim(this.options.indentWith.repeat(this.options.indent));
 
 		switch (this.options.mode) {
 			case LogLevel.ERROR:
-				output = chalk.red(output) + chalk.red.bold('x') + ' ';
+				output = chalk.red(output) + chalk.red.bold("x") + " ";
 				break;
 			case LogLevel.WARNING:
-				output += chalk.yellow.bold('!') + ' ';
+				output += chalk.yellow.bold("!") + " ";
 				break;
 			case LogLevel.INFO:
-				output += chalk.cyan.bold('i') + ' ';
+				output += chalk.cyan.bold("i") + " ";
 				break;
 			case LogLevel.DEBUG:
-				output += chalk.green.bold('?') + ' ';
+				output += chalk.green.bold("?") + " ";
 				break;
 		}
 
-		if (this.options.prefix.trim()) output += this.options.prefix.trim() + ' ';
-		output += args.map((a) => `${a}`).join(' ');
+		if (this.options.prefix.trim()) output += this.options.prefix.trim() + " ";
+		output += args.map((a) => `${a}`).join(" ");
 		output = this.options.replace(output);
 
 		if (this.options.write) {
@@ -123,12 +123,12 @@ export class Logger {
 
 	task<F extends TaskFn | undefined = undefined>(
 		task: string,
-		fn?: F
+		fn?: F,
 	): F extends TaskFn ? Promise<void> : (reason?: string) => void {
 		const stopwatch = Stopwatch.start();
 
 		if (LogLevel.DEBUG <= this.options.logLevel) {
-			this.log(`${chalk.cyan.bold('{')} start ${fmt.task(task)}...`);
+			this.log(`${chalk.cyan.bold("{")} start ${fmt.task(task)}...`);
 			this.indent();
 		}
 
@@ -137,8 +137,8 @@ export class Logger {
 			if (LogLevel.DEBUG <= this.options.logLevel) {
 				this.unindent();
 				this.log(
-					`${chalk.magenta.bold('}')} finish ${fmt.task(task)} after ${fmt.duration(stopwatch.elapsed)}`,
-					reason ? `reason ${reason}` : ''
+					`${chalk.magenta.bold("}")} finish ${fmt.task(task)} after ${fmt.duration(stopwatch.elapsed)}`,
+					reason ? `reason ${reason}` : "",
 				);
 			}
 		};
@@ -150,7 +150,7 @@ export class Logger {
 					end(reason as any);
 					res();
 				} catch (e) {
-					end('error');
+					end("error");
 					rej(e);
 				}
 			}) as any;
@@ -162,9 +162,13 @@ export class Logger {
 	hr() {
 		this.inherit({
 			replace: (out: string) => {
-				const cleanOut = out.replace(stripStyling, '');
-				return out + ' ' + chalk.gray.dim('─'.repeat(process.stdout.columns - cleanOut.length - 1));
-			}
+				const cleanOut = out.replace(stripStyling, "");
+				return (
+					out +
+					" " +
+					chalk.gray.dim("─".repeat(process.stdout.columns - cleanOut.length - 1))
+				);
+			},
 		}).log();
 	}
 }
@@ -178,22 +182,22 @@ export const fmt = {
 
 		return chalk.magenta(
 			ndt < 1000
-				? Math.floor(dt) + ' ms'
+				? Math.floor(dt) + " ms"
 				: ndt < 60 * 1000
-					? Math.floor(dt / 1000) + ' s'
-					: Math.floor((dt / 1000 / 60) * 100) / 100 + ' min'
+					? Math.floor(dt / 1000) + " s"
+					: Math.floor((dt / 1000 / 60) * 100) / 100 + " min",
 		);
 	},
 	cmd: (cmd: string, ...args: string[]) => {
 		return (
-			chalk.magenta('$') +
-			' ' +
+			chalk.magenta("$") +
+			" " +
 			chalk.rgb(150, 150, 150).bold(cmd) +
-			(args.length > 0 ? chalk.gray(' ' + args.join(' ')) : '')
+			(args.length > 0 ? chalk.gray(" " + args.join(" ")) : "")
 		);
 	},
 	terminalLine: (line: string) =>
-		chalk.bgRgb(22, 22, 22).gray.dim(line.startsWith(' ') ? line : ' ' + line)
+		chalk.bgRgb(22, 22, 22).gray.dim(line.startsWith(" ") ? line : " " + line),
 };
 
 export { chalk };

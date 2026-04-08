@@ -1,6 +1,4 @@
-import { z } from "zod";
-import type { MaybeGetter, SerializedObject, SerializedValue } from "./types.ts";
-import type { MaybePromise } from "bun";
+import type { MaybeGetter, Serializable } from "./types.ts";
 
 export function resolveGetter<T>(value: MaybeGetter<T>): T;
 export function resolveGetter<T>(value: MaybeGetter<T | undefined>, defaultValue: T): T;
@@ -17,46 +15,6 @@ export function randomBetween(a: number, b: number, floored = true) {
 	const max = Math.max(a, b);
 	const result = min + Math.random() * (max - min);
 	return floored ? Math.floor(result) : result;
-}
-
-export function getZodDefaults<Schema extends z.ZodObject>(schema: Schema): z.infer<Schema> {
-	return Object.fromEntries(
-		Object.entries(schema.shape).map(([key, value]) => {
-			if (value instanceof z.ZodObject) return [key, getZodDefaults(value)];
-			if (value instanceof z.ZodDefault) return [key, value.def.defaultValue];
-			return [key, undefined];
-		}),
-	) as any;
-}
-
-export function getZodType<Z extends abstract new (...args: any[]) => z.ZodTypeAny>(
-	type: Z,
-	schema: any,
-	i = 10,
-): InstanceType<Z> | null {
-	if (!type || !schema || i === 0) return null;
-	const name = type.name.slice(1);
-
-	if (schema._def.typeName === name) {
-		return schema;
-	}
-
-	return (
-		getZodType(type, schema._def?.schema, i - 1) ||
-		getZodType(type, schema._def?.innerType, i - 1)
-	);
-}
-
-export function isZodType<Z extends abstract new (...args: any[]) => z.ZodTypeAny>(
-	args: {
-		schema: any;
-		value: any;
-	},
-	type: Z,
-): args is { schema: InstanceType<Z>; value: z.infer<InstanceType<Z>> } {
-	const found = getZodType(type, args.schema);
-	//args.schema = found || args.schema;
-	return found !== null;
 }
 
 const isoDateRegex = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
@@ -215,7 +173,7 @@ export function shallowEqual(a: any, b: any): boolean {
  * @param b The second value to compare.
  * @returns True if the values are equal, false otherwise.
  */
-export function deepEqual(a: SerializedValue, b: SerializedValue): boolean {
+export function deepEqual(a: Serializable, b: Serializable): boolean {
 	if (a === b) return true;
 
 	if (typeof a !== typeof b) return false;
@@ -326,4 +284,51 @@ export function createLoop(pauseMs: number, fn: () => Promise<number | void> | n
 		stopped = true;
 		clearTimeout(handle);
 	};
+}
+
+export class RingSet<T> extends Set<T> {
+	#history: T[] = [];
+
+	constructor(public readonly maxLength: number) {
+		super();
+	}
+
+	add(value: T) {
+		super.add(value);
+		this.#history.push(value);
+		if (this.#history.length > this.maxLength) {
+			const e = this.#history.shift();
+			if (e) this.delete(e);
+		}
+
+		return this;
+	}
+}
+
+export class RingArray<T> extends Array<T> {
+	constructor(public maxLength: number) {
+		super();
+	}
+
+	push(...items: T[]) {
+		super.push(...items);
+		const diff = this.length - this.maxLength;
+		if (diff > 0) this.splice(0, diff);
+		return this.length;
+	}
+}
+
+export class Resolvable<T> extends Promise<T> {
+	resolve = (value: T | PromiseLike<T>) => {};
+	reject = (reason: any) => {};
+	constructor() {
+		let resolve;
+		let reject;
+		super((res, rej) => {
+			resolve = res;
+			reject = rej;
+		});
+		this.resolve = resolve!;
+		this.reject = reject!;
+	}
 }

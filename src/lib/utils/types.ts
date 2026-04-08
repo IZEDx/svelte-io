@@ -6,7 +6,6 @@ export type MaybeGetter<T> = T | Getter<T>;
 export type Assert<A, B> = A extends B ? true : false;
 
 // Helper to turn a union into an intersection of functions
-
 export type UnionToIntersection<U> = (U extends any ? (x: U) => void : never) extends (
 	x: infer I,
 ) => void
@@ -30,18 +29,18 @@ export type UnionToTuple<T, R extends any[] = []> = [T] extends [never]
 	? R
 	: UnionToTuple<Exclude<T, LastOf<T>>, [LastOf<T>, ...R]>;
 
-export type SerializedValue =
+export type Serializable =
 	| undefined
 	| string
 	| number
 	| boolean
 	| Date
-	| SerializedObject
-	| [...SerializedValue[]]
-	| SerializedValue[];
+	| SerializableObject
+	| [...Serializable[]]
+	| Serializable[];
 
-export interface SerializedObject {
-	[key: string]: SerializedValue;
+export interface SerializableObject {
+	[key: string]: Serializable;
 }
 
 export type Widen<T> = T extends string

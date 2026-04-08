@@ -1,16 +1,31 @@
 import { join, type Path } from "./path.ts";
+import { init } from "@paralleldrive/cuid2";
+
+export const createId = init({
+	// A custom random function with the same API as Math.random.
+	// You can use this to pass a cryptographically secure random function.
+	random: Math.random,
+	// the length of the id
+	length: 10,
+	// A custom fingerprint for the host environment. This is used to help
+	// prevent collisions when generating ids in a distributed system.
+	fingerprint: "mutation-sdh27dcs",
+});
 
 export type Mutation =
 	| {
+			id: string;
 			type: "assign";
 			path: Path;
 			value: unknown;
 	  }
 	| {
+			id: string;
 			type: "delete";
 			path: Path;
 	  }
 	| {
+			id: string;
 			type: "splice";
 			path: Path;
 			start: number;
@@ -88,6 +103,7 @@ export function intercept<T extends object>(value: T, onMutation: WriteIntercept
 					}
 
 					const result = onMutation({
+						id: createId(),
 						type: "splice",
 						path,
 						start,
@@ -122,6 +138,7 @@ export function intercept<T extends object>(value: T, onMutation: WriteIntercept
 		set(target, prop, value, receiver) {
 			if (typeof prop !== "symbol") {
 				const result = onMutation({
+					id: createId(),
 					type: "assign",
 					path: join(path, prop),
 					value,
@@ -136,6 +153,7 @@ export function intercept<T extends object>(value: T, onMutation: WriteIntercept
 		deleteProperty(target, prop) {
 			if (typeof prop !== "symbol") {
 				const result = onMutation({
+					id: createId(),
 					type: "delete",
 					path: join(path, prop),
 				});

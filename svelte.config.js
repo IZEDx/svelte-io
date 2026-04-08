@@ -9,6 +9,9 @@ const config = {
 		adapter: adapter({
 			websocket: true,
 		}),
+		alias: {
+			"svelte-io/client": "src/lib/client",
+		},
 	},
 };
 

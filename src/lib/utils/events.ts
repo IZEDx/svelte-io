@@ -1,4 +1,3 @@
-import type { MaybePromise } from "bun";
 import type { Teardown } from "./resource.ts";
 
 type Listener<P extends any[] = any[], R = any> = (...args: P) => R;

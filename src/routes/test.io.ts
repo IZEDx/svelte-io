@@ -1,14 +1,12 @@
-import { io } from "$lib/server/svelteio.js";
-
-console.log("test");
+import { io } from "$lib/server/index.js";
 
 export const test = io.state({
 	query(testParam: string) {
+		//console.log("query test", testParam, this);
 		return {
 			testParam,
 			foo: "bar",
+			counter: 0,
 		};
 	},
 });
-
-console.log(test("eeee").state);
